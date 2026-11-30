@@ -108,9 +108,12 @@ export async function computeMemberHistory(group, member, uid) {
         .reduce((s, d) => s + d.amount, 0) || 0;
     const balance = Math.round((deposit - cost) * 100) / 100;
 
-    // Finance doc stamped with manager at creation time (or updated on transfer).
-    // Old docs with no managerName show — rather than a misleading fallback name.
-    const managerName = finance?.managerName || (finance ? '' : currentManagerName);
+    // Running month always reflects the CURRENT group manager (may have changed
+    // mid-month after the Finance doc was created). Past months keep the stamp
+    // that was written when the month was running.
+    const managerName = isCurrentMonth
+      ? currentManagerName
+      : (finance?.managerName || (finance ? '' : currentManagerName));
 
     return {
       month,

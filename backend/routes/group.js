@@ -330,6 +330,7 @@ router.post('/transfer-manager', verifyToken, async (req, res) => {
 
     // Update current month's Finance doc so it always reflects the latest manager
     // while the month is still running. Once the month is over this is the final stamp.
+    // upsert ensures the doc is created even if no deposits/bazar exist yet.
     await Finance.updateOne(
       { groupId: group._id, month: currentMonth },
       {
@@ -337,7 +338,8 @@ router.post('/transfer-manager', verifyToken, async (req, res) => {
           managerId: newManagerId,
           managerName: newManager.name || '',
         },
-      }
+      },
+      { upsert: true }
     );
 
     res.json({ group });
