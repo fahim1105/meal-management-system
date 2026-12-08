@@ -13,24 +13,25 @@ const getCurrentMonth = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 };
 
-// Get current user's requests for the running month + mealConfig status
+// Get current user's requests for a given month (defaults to running month) + mealConfig status
 router.get('/my', verifyToken, async (req, res) => {
   try {
     const user = await User.findOne({ uid: req.user.uid });
     if (!user || !user.groupId) return res.status(404).json({ error: 'No group found' });
 
     const currentMonth = getCurrentMonth();
+    const targetMonth = /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : currentMonth;
     const [requests, mealConfig] = await Promise.all([
       CostRequest.find({
         groupId: user.groupId,
         userId: req.user.uid,
-        month: currentMonth,
+        month: targetMonth,
       }).sort({ createdAt: -1 }),
       MealConfig.findOne({ groupId: user.groupId, month: currentMonth }),
     ]);
 
     const hasMealConfig = Boolean(mealConfig && mealConfig.configs && mealConfig.configs.length > 0);
-    res.json({ requests, hasMealConfig, currentMonth });
+    res.json({ requests, hasMealConfig, currentMonth, month: targetMonth });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -165,6 +166,31 @@ router.get('/pending', verifyToken, async (req, res) => {
     }).sort({ createdAt: -1 });
 
     res.json({ requests });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Manager: get cost request history for a given month (all statuses or filtered)
+router.get('/history', verifyToken, async (req, res) => {
+  try {
+    const user = await User.findOne({ uid: req.user.uid });
+    if (!user || !user.groupId) return res.status(404).json({ error: 'No group found' });
+
+    const group = await Group.findById(user.groupId);
+    if (!group || String(group.managerId) !== String(req.user.uid)) {
+      return res.status(403).json({ error: 'Only manager can view cost request history' });
+    }
+
+    const currentMonth = getCurrentMonth();
+    const targetMonth = /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : currentMonth;
+    const filter = { groupId: group._id, month: targetMonth };
+    if (['pending', 'approved', 'rejected'].includes(req.query.status)) {
+      filter.status = req.query.status;
+    }
+
+    const requests = await CostRequest.find(filter).sort({ createdAt: -1 });
+    res.json({ requests, month: targetMonth });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

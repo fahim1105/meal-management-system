@@ -11,7 +11,9 @@ const RequestCost = () => {
   const { userData, getAuthHeaders } = useAuth();
   const queryClient = useQueryClient();
   const API_URL = import.meta.env.VITE_API_URL;
+  const currentMonth = format(new Date(), 'yyyy-MM');
   const currentMonthLabel = format(new Date(), 'MMMM yyyy');
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
 
   // Deposit form
   const [depositAmount, setDepositAmount] = useState('');
@@ -30,10 +32,10 @@ const RequestCost = () => {
   const [actionLoadingId, setActionLoadingId] = useState(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['myCostRequests'],
+    queryKey: ['myCostRequests', selectedMonth],
     queryFn: async () => {
       const headers = await getAuthHeaders();
-      const res = await axios.get(`${API_URL}/cost-requests/my`, { headers });
+      const res = await axios.get(`${API_URL}/cost-requests/my?month=${selectedMonth}`, { headers });
       return res.data;
     },
     enabled: !!userData?.groupId,
@@ -296,11 +298,22 @@ const RequestCost = () => {
 
       {/* My Requests List */}
       <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-[22px]">
-        <h2 className="text-[19px] font-[700] text-base-content mb-4">My Requests ({currentMonthLabel})</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h2 className="text-[19px] font-[700] text-base-content">
+            My Requests ({format(new Date(selectedMonth + '-01'), 'MMMM yyyy')})
+          </h2>
+          <input
+            type="month"
+            value={selectedMonth}
+            max={currentMonth}
+            onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto"
+          />
+        </div>
 
         {requests.length === 0 ? (
           <p className="text-sm text-base-content/60 py-6 text-center">
-            You haven&apos;t submitted any cost requests this month.
+            No cost requests found for {format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}.
           </p>
         ) : (
           <div className="space-y-3">

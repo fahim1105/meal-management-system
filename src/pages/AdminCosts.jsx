@@ -17,6 +17,8 @@ const AdminCosts = () => {
   const [depositLoading, setDepositLoading] = useState(false);
   const [bazarLoading, setBazarLoading] = useState(false);
   const [requestActionId, setRequestActionId] = useState(null);
+  const [requestMonth, setRequestMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [requestFilter, setRequestFilter] = useState('pending');
 
   const { userData, getAuthHeaders } = useAuth();
   const queryClient = useQueryClient();
@@ -32,10 +34,13 @@ const AdminCosts = () => {
   });
 
   const { data: pendingData } = useQuery({
-    queryKey: ['pendingCostRequests'],
+    queryKey: ['costRequestHistory', requestMonth, requestFilter],
     queryFn: async () => {
       const headers = await getAuthHeaders();
-      const res = await axios.get(`${API_URL}/cost-requests/pending`, { headers });
+      const res = await axios.get(
+        `${API_URL}/cost-requests/history?month=${requestMonth}&status=${requestFilter}`,
+        { headers }
+      );
       return res.data.requests || [];
     },
     enabled: !!userData?.groupId,
@@ -47,6 +52,7 @@ const AdminCosts = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.finance(currentMonth) });
     queryClient.invalidateQueries({ queryKey: queryKeys.summary(currentMonth) });
     queryClient.invalidateQueries({ queryKey: ['pendingCostRequests'] });
+    queryClient.invalidateQueries({ queryKey: ['costRequestHistory'] });
   };
 
   const handleRequestAction = async (id, action) => {
@@ -327,28 +333,61 @@ const AdminCosts = () => {
 
       </div>
 
-      {/* Pending Cost Requests */}
+      {/* Cost Requests & History */}
       <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-[22px] mt-4">
-        <div className="flex items-center gap-3 mb-4">
-          <div
-            className="w-[44px] h-[44px] rounded-[13px] flex items-center justify-center shrink-0"
-            style={{ background: 'var(--ad-tile)' }}
-          >
-            <FaClock className="text-[20px] text-base-content" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-[44px] h-[44px] rounded-[13px] flex items-center justify-center shrink-0"
+              style={{ background: 'var(--ad-tile)' }}
+            >
+              <FaClock className="text-[20px] text-base-content" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-[19px] font-[700] text-base-content">
+                Cost Requests &amp; History
+                {requestFilter === 'pending' && pendingRequests.length > 0 && (
+                  <span className="ml-2 badge badge-warning badge-sm font-bold">{pendingRequests.length}</span>
+                )}
+              </h3>
+              <p className="text-[13.5px] text-base-content/70">Approve, reject, or review past requests</p>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <h3 className="text-[19px] font-[700] text-base-content">
-              Pending Cost Requests
-              {pendingRequests.length > 0 && (
-                <span className="ml-2 badge badge-warning badge-sm font-bold">{pendingRequests.length}</span>
-              )}
-            </h3>
-            <p className="text-[13.5px] text-base-content/70">Approve or reject member deposit &amp; bazar requests</p>
-          </div>
+
+          <input
+            type="month"
+            value={requestMonth}
+            max={currentMonth}
+            onChange={(e) => e.target.value && setRequestMonth(e.target.value)}
+            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto"
+          />
+        </div>
+
+        {/* Status Filter Tabs */}
+        <div className="flex items-center gap-2 flex-wrap mb-4">
+          {[
+            { key: 'pending', label: 'Pending' },
+            { key: 'approved', label: 'Approved' },
+            { key: 'rejected', label: 'Rejected' },
+            { key: 'all', label: 'All' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setRequestFilter(tab.key)}
+              className={`btn btn-sm rounded-full ${
+                requestFilter === tab.key ? 'btn-neutral' : 'btn-ghost border border-base-content/15'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {pendingRequests.length === 0 ? (
-          <p className="text-sm text-base-content/60 py-6 text-center">No pending cost requests right now.</p>
+          <p className="text-sm text-base-content/60 py-6 text-center">
+            No {requestFilter === 'all' ? '' : requestFilter} cost requests for {format(new Date(requestMonth + '-01'), 'MMMM yyyy')}.
+          </p>
         ) : (
           <div className="space-y-3">
             {pendingRequests.map((req) => {
@@ -365,6 +404,17 @@ const AdminCosts = () => {
                         {req.type === 'bazar' ? 'Bazar' : 'Deposit'}
                       </span>
                       <span className="font-bold text-base-content text-[16px]">৳{req.amount.toFixed(2)}</span>
+                      <span
+                        className={`badge badge-sm ${
+                          req.status === 'approved'
+                            ? 'badge-success'
+                            : req.status === 'rejected'
+                            ? 'badge-error'
+                            : 'badge-warning'
+                        }`}
+                      >
+                        {req.status.charAt(0).toUpperCase() + req.status.slice(1)}
+                      </span>
                     </div>
                     {req.description && (
                       <p className="text-sm text-base-content/75">{req.description}</p>
@@ -374,24 +424,26 @@ const AdminCosts = () => {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleRequestAction(req._id, 'approve')}
-                      className="btn btn-success btn-sm rounded-lg"
-                    >
-                      <FaCheck /> Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleRequestAction(req._id, 'reject')}
-                      className="btn btn-error btn-sm btn-outline rounded-lg"
-                    >
-                      <FaTimes /> Reject
-                    </button>
-                  </div>
+                  {req.status === 'pending' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRequestAction(req._id, 'approve')}
+                        className="btn btn-success btn-sm rounded-lg"
+                      >
+                        <FaCheck /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRequestAction(req._id, 'reject')}
+                        className="btn btn-error btn-sm btn-outline rounded-lg"
+                      >
+                        <FaTimes /> Reject
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

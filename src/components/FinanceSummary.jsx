@@ -609,7 +609,7 @@ const FinanceSummary = ({ group, isManager }) => {
                         {isManager && (
                           <td className="text-right px-4 py-3">
                             <button
-                              className={`w-8 h-8 rounded-[9px] flex items-center justify-center transition-colors ${deletingDepositId === deposit._id ? 'opacity-50' : ''}`}
+                              className={`w-8 h-8 rounded-[9px] inline-flex items-center justify-center transition-colors ${deletingDepositId === deposit._id ? 'opacity-50' : ''}`}
                               style={{
                                 border: `1.5px solid ${deletingDepositId === deposit._id ? 'var(--fin-neg)' : 'color-mix(in oklab, var(--fin-neg) 55%, transparent)'}`,
                                 color: 'var(--fin-neg)'
@@ -746,7 +746,7 @@ const FinanceSummary = ({ group, isManager }) => {
                         {isManager && (
                           <td className="text-right px-4 py-3">
                             <button
-                              className={`w-8 h-8 rounded-[9px] flex items-center justify-center transition-colors ${deletingBazarId === bazar._id ? 'opacity-50' : ''}`}
+                              className={`w-8 h-8 rounded-[9px] inline-flex items-center justify-center transition-colors ${deletingBazarId === bazar._id ? 'opacity-50' : ''}`}
                               style={{
                                 border: `1.5px solid ${deletingBazarId === bazar._id ? 'var(--fin-neg)' : 'color-mix(in oklab, var(--fin-neg) 55%, transparent)'}`,
                                 color: 'var(--fin-neg)'
