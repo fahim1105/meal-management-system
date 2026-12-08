@@ -1,6 +1,8 @@
 import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys, fetchGroup } from '../../lib/queries';
+import { queryKeys, fetchGroup, fetchFines } from '../../lib/queries';
+import { format } from 'date-fns';
+import axios from 'axios';
 import DesktopNav from './DesktopNav';
 import MobileDock from './MobileDock';
 import MobileHeader from './MobileHeader';
@@ -51,6 +53,31 @@ const AppShell = () => {
   }
 
   const shellState = !isLoggedIn ? 'A' : !hasGroup ? 'B' : 'C';
+  const currentMonth = format(new Date(), 'yyyy-MM');
+  const API_URL = import.meta.env.VITE_API_URL;
+
+  const { data: pendingCostData } = useQuery({
+    queryKey: ['pendingCostRequests'],
+    queryFn: async () => {
+      const headers = await getAuthHeaders();
+      const res = await axios.get(`${API_URL}/cost-requests/pending`, { headers });
+      return res.data.requests || [];
+    },
+    enabled: shellState === 'C' && isManager,
+    refetchInterval: 1000 * 15,
+  });
+
+  const { data: fineData } = useQuery({
+    queryKey: queryKeys.fines(currentMonth),
+    queryFn: () => fetchFines(getAuthHeaders, currentMonth),
+    enabled: shellState === 'C' && isManager && group?.fineEnabled !== false,
+    refetchInterval: 1000 * 15,
+  });
+
+  const pendingMembersCount = isManager ? (group?.joinRequests?.length || 0) : 0;
+  const pendingCostsCount = isManager ? (pendingCostData?.length || 0) : 0;
+  const pendingFinesCount = isManager && group?.fineEnabled !== false ? (fineData?.pending?.length || 0) : 0;
+  const hasPendingNotifications = pendingMembersCount + pendingCostsCount + pendingFinesCount > 0;
 
   return (
     <div className="min-h-screen bg-base-100 text-base-content">
@@ -61,6 +88,7 @@ const AppShell = () => {
         group={group}
         isManager={isManager}
         onOpenDrawer={() => setDrawerOpen(true)}
+        hasPendingNotifications={hasPendingNotifications}
       />
 
       {/* Mobile Header (< 821px, states B and C) */}
@@ -70,6 +98,7 @@ const AppShell = () => {
           userData={userData}
           group={group}
           onOpenDrawer={() => setDrawerOpen(true)}
+          hasPendingNotifications={hasPendingNotifications}
         />
       )}
 
@@ -106,6 +135,9 @@ const AppShell = () => {
           group={group}
           isManager={isManager}
           limited={shellState === 'B'}
+          pendingMembersCount={pendingMembersCount}
+          pendingCostsCount={pendingCostsCount}
+          pendingFinesCount={pendingFinesCount}
         />
       )}
     </div>

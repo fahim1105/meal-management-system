@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
  * Only shown in states B and C (when user is logged in)
  * Hidden on Home page (greeting card acts as header there)
  */
-const MobileHeader = ({ state, userData, onOpenDrawer }) => {
+const MobileHeader = ({ state, userData, onOpenDrawer, hasPendingNotifications = false }) => {
   const location = useLocation();
   const isHomePage = location.pathname === '/';
   
@@ -59,10 +59,13 @@ const MobileHeader = ({ state, userData, onOpenDrawer }) => {
           
           <button
             onClick={onOpenDrawer}
-            className="btn btn-ghost btn-circle"
+            className="btn btn-ghost btn-circle relative"
             aria-label="Open menu"
           >
             <FaEllipsisV size={20} />
+            {hasPendingNotifications && (
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-base-100" />
+            )}
           </button>
         </div>
       </div>

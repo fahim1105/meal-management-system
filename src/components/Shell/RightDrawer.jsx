@@ -8,7 +8,17 @@ import Swal from 'sweetalert2';
  * RightDrawer - Side drawer menu for state C (logged in + in group)
  * Contains: Profile, Fine (if enabled), My History, Admin Panel (managers+), Theme, Logout
  */
-const RightDrawer = ({ isOpen, onClose, userData, isManager, group, limited = false }) => {
+const RightDrawer = ({
+  isOpen,
+  onClose,
+  userData,
+  isManager,
+  group,
+  limited = false,
+  pendingMembersCount = 0,
+  pendingCostsCount = 0,
+  pendingFinesCount = 0,
+}) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout } = useAuth();
@@ -179,7 +189,10 @@ const RightDrawer = ({ isOpen, onClose, userData, isManager, group, limited = fa
                     }`}
                   >
                     <FaUsers size={20} />
-                    <span>Manage Members</span>
+                    <span className="flex-1">Manage Members</span>
+                    {pendingMembersCount > 0 && (
+                      <span className="badge badge-error badge-sm font-bold text-white">{pendingMembersCount}</span>
+                    )}
                   </button>
 
                   <button
@@ -203,7 +216,10 @@ const RightDrawer = ({ isOpen, onClose, userData, isManager, group, limited = fa
                     }`}
                   >
                     <FaDollarSign size={20} />
-                    <span>Manage Costs</span>
+                    <span className="flex-1">Manage Costs</span>
+                    {pendingCostsCount > 0 && (
+                      <span className="badge badge-error badge-sm font-bold text-white">{pendingCostsCount}</span>
+                    )}
                   </button>
 
                   <button
@@ -229,7 +245,10 @@ const RightDrawer = ({ isOpen, onClose, userData, isManager, group, limited = fa
                       }`}
                     >
                       <FaGavel size={20} />
-                      <span>Fine Requests</span>
+                      <span className="flex-1">Fine Requests</span>
+                      {pendingFinesCount > 0 && (
+                        <span className="badge badge-error badge-sm font-bold text-white">{pendingFinesCount}</span>
+                      )}
                     </button>
                   )}
 

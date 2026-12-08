@@ -3,7 +3,7 @@ import ThemeToggle from '../ThemeToggle';
 import { FaEllipsisV } from 'react-icons/fa';
 import logo from '../../assets/logo.png';
 
-const DesktopNav = ({ state, onOpenDrawer }) => {
+const DesktopNav = ({ state, onOpenDrawer, hasPendingNotifications = false }) => {
   // Active link styling
   const navLinkClass = ({ isActive }) =>
     `px-[18px] py-2 rounded-full text-[14.5px] font-normal transition-all ${
@@ -121,11 +121,14 @@ const DesktopNav = ({ state, onOpenDrawer }) => {
         {(state === 'B' || state === 'C') && (
           <button
             onClick={onOpenDrawer}
-            className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors hover:bg-white/10"
+            className="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors hover:bg-white/10"
             style={{ border: '1px solid rgba(255,255,255,.35)' }}
             aria-label="Open menu"
           >
             <FaEllipsisV />
+            {hasPendingNotifications && (
+              <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 ring-2 ring-neutral" />
+            )}
           </button>
         )}
       </div>
