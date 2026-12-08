@@ -147,7 +147,7 @@ const RightDrawer = ({ isOpen, onClose, userData, isManager, group, limited = fa
               </button>
               )}
 
-              {!limited && (
+              {!limited && !isManager && (
               <button
                 onClick={() => handleNavigation('/request-cost')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${
