@@ -10,6 +10,7 @@ import Bazar from '../pages/Bazar';
 import MyHistory from '../pages/MyHistory';
 import Profile from '../pages/Profile';
 import Fine from '../pages/Fine';
+import RequestCost from '../pages/RequestCost';
 import AdminMembers from '../pages/AdminMembers';
 import AdminMeals from '../pages/AdminMeals';
 import AdminCosts from '../pages/AdminCosts';
@@ -44,6 +45,10 @@ export const router = createBrowserRouter([
             {
                 path: "/my-history",
                 element: <ProtectedRoute requireGroup={true}><MyHistory /></ProtectedRoute>,
+            },
+            {
+                path: "/request-cost",
+                element: <ProtectedRoute requireGroup={true}><RequestCost /></ProtectedRoute>,
             },
             {
                 path: "/profile",

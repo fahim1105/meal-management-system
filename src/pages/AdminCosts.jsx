@@ -6,7 +6,7 @@ import axios from 'axios';
 import burgerToast from '../components/BurgerToast';
 import LottieLoader from '../components/LottieLoader';
 import { queryKeys, fetchGroup } from '../lib/queries';
-import { FaMoneyBillWave, FaShoppingCart } from 'react-icons/fa';
+import { FaMoneyBillWave, FaShoppingCart, FaClock, FaCheck, FaTimes } from 'react-icons/fa';
 import PageTitle from '../components/Admin/PageTitle';
 
 const AdminCosts = () => {
@@ -16,6 +16,7 @@ const AdminCosts = () => {
   const [bazarDescription, setBazarDescription] = useState('');
   const [depositLoading, setDepositLoading] = useState(false);
   const [bazarLoading, setBazarLoading] = useState(false);
+  const [requestActionId, setRequestActionId] = useState(null);
 
   const { userData, getAuthHeaders } = useAuth();
   const queryClient = useQueryClient();
@@ -30,9 +31,36 @@ const AdminCosts = () => {
     refetchInterval: 1000 * 15,
   });
 
+  const { data: pendingData } = useQuery({
+    queryKey: ['pendingCostRequests'],
+    queryFn: async () => {
+      const headers = await getAuthHeaders();
+      const res = await axios.get(`${API_URL}/cost-requests/pending`, { headers });
+      return res.data.requests || [];
+    },
+    enabled: !!userData?.groupId,
+    refetchInterval: 1000 * 10,
+  });
+  const pendingRequests = pendingData || [];
+
   const invalidateFinance = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.finance(currentMonth) });
     queryClient.invalidateQueries({ queryKey: queryKeys.summary(currentMonth) });
+    queryClient.invalidateQueries({ queryKey: ['pendingCostRequests'] });
+  };
+
+  const handleRequestAction = async (id, action) => {
+    setRequestActionId(id);
+    try {
+      const headers = await getAuthHeaders();
+      await axios.post(`${API_URL}/cost-requests/${id}/${action}`, {}, { headers });
+      burgerToast.success(action === 'approve' ? 'Request approved & added!' : 'Request rejected');
+      invalidateFinance();
+    } catch (err) {
+      burgerToast.error(err.response?.data?.error || `Failed to ${action} request`);
+    } finally {
+      setRequestActionId(null);
+    }
   };
 
   const handleAddDeposit = async (e) => {
@@ -297,6 +325,78 @@ const AdminCosts = () => {
           </div>
         </div>
 
+      </div>
+
+      {/* Pending Cost Requests */}
+      <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-[22px] mt-4">
+        <div className="flex items-center gap-3 mb-4">
+          <div
+            className="w-[44px] h-[44px] rounded-[13px] flex items-center justify-center shrink-0"
+            style={{ background: 'var(--ad-tile)' }}
+          >
+            <FaClock className="text-[20px] text-base-content" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-[19px] font-[700] text-base-content">
+              Pending Cost Requests
+              {pendingRequests.length > 0 && (
+                <span className="ml-2 badge badge-warning badge-sm font-bold">{pendingRequests.length}</span>
+              )}
+            </h3>
+            <p className="text-[13.5px] text-base-content/70">Approve or reject member deposit &amp; bazar requests</p>
+          </div>
+        </div>
+
+        {pendingRequests.length === 0 ? (
+          <p className="text-sm text-base-content/60 py-6 text-center">No pending cost requests right now.</p>
+        ) : (
+          <div className="space-y-3">
+            {pendingRequests.map((req) => {
+              const isBusy = requestActionId === req._id;
+              return (
+                <div
+                  key={req._id}
+                  className="bg-base-100 border border-base-content/10 rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-base-content">{req.userName}</span>
+                      <span className={`badge badge-sm font-semibold ${req.type === 'bazar' ? 'badge-secondary' : 'badge-primary'}`}>
+                        {req.type === 'bazar' ? 'Bazar' : 'Deposit'}
+                      </span>
+                      <span className="font-bold text-base-content text-[16px]">৳{req.amount.toFixed(2)}</span>
+                    </div>
+                    {req.description && (
+                      <p className="text-sm text-base-content/75">{req.description}</p>
+                    )}
+                    <p className="text-xs text-base-content/50">
+                      {format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleRequestAction(req._id, 'approve')}
+                      className="btn btn-success btn-sm rounded-lg"
+                    >
+                      <FaCheck /> Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleRequestAction(req._id, 'reject')}
+                      className="btn btn-error btn-sm btn-outline rounded-lg"
+                    >
+                      <FaTimes /> Reject
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
