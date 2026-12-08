@@ -1,6 +1,6 @@
 import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys, fetchGroup, fetchFines } from '../../lib/queries';
+import { queryKeys, fetchGroup, fetchFines, fetchJoinRequests } from '../../lib/queries';
 import { format } from 'date-fns';
 import axios from 'axios';
 import DesktopNav from './DesktopNav';
@@ -43,15 +43,10 @@ const AppShell = () => {
   // B: Logged in, no group (isLoggedIn && !hasGroup)
   // C: Logged in + in group (isLoggedIn && hasGroup)
 
-  // Show lightweight skeleton while loading to prevent flash
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-base-100">
-        <LottieLoader size={200} text="Loading..." />
-      </div>
-    );
-  }
-
+  // Shell states:
+  // A: Logged out (!isLoggedIn)
+  // B: Logged in, no group (isLoggedIn && !hasGroup)
+  // C: Logged in + in group (isLoggedIn && hasGroup)
   const shellState = !isLoggedIn ? 'A' : !hasGroup ? 'B' : 'C';
   const currentMonth = format(new Date(), 'yyyy-MM');
   const API_URL = import.meta.env.VITE_API_URL;
@@ -63,18 +58,34 @@ const AppShell = () => {
       const res = await axios.get(`${API_URL}/cost-requests/pending`, { headers });
       return res.data.requests || [];
     },
-    enabled: shellState === 'C' && isManager,
+    enabled: !isLoading && shellState === 'C' && isManager,
     refetchInterval: 1000 * 15,
   });
 
   const { data: fineData } = useQuery({
     queryKey: queryKeys.fines(currentMonth),
     queryFn: () => fetchFines(getAuthHeaders, currentMonth),
-    enabled: shellState === 'C' && isManager && group?.fineEnabled !== false,
+    enabled: !isLoading && shellState === 'C' && isManager && group?.fineEnabled !== false,
     refetchInterval: 1000 * 15,
   });
 
-  const pendingMembersCount = isManager ? (group?.joinRequests?.length || 0) : 0;
+  const { data: joinRequestsData } = useQuery({
+    queryKey: queryKeys.joinRequests('pending'),
+    queryFn: () => fetchJoinRequests(getAuthHeaders, 'pending'),
+    enabled: !isLoading && shellState === 'C' && isManager,
+    refetchInterval: 1000 * 15,
+  });
+
+  // Show lightweight skeleton while loading to prevent flash
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-base-100">
+        <LottieLoader size={200} text="Loading..." />
+      </div>
+    );
+  }
+
+  const pendingMembersCount = isManager ? (joinRequestsData?.requests?.length || 0) : 0;
   const pendingCostsCount = isManager ? (pendingCostData?.length || 0) : 0;
   const pendingFinesCount = isManager && group?.fineEnabled !== false ? (fineData?.pending?.length || 0) : 0;
   const hasPendingNotifications = pendingMembersCount + pendingCostsCount + pendingFinesCount > 0;
