@@ -359,12 +359,12 @@ const AdminCosts = () => {
             value={requestMonth}
             max={currentMonth}
             onChange={(e) => e.target.value && setRequestMonth(e.target.value)}
-            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto"
+            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto min-w-[190px] px-3"
           />
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-2 flex-wrap mb-4">
+        <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-2 mb-4">
           {[
             { key: 'pending', label: 'Pending' },
             { key: 'approved', label: 'Approved' },
@@ -375,7 +375,7 @@ const AdminCosts = () => {
               key={tab.key}
               type="button"
               onClick={() => setRequestFilter(tab.key)}
-              className={`btn btn-sm rounded-full ${
+              className={`btn btn-xs sm:btn-sm rounded-full px-2 sm:px-4 ${
                 requestFilter === tab.key ? 'btn-neutral' : 'btn-ghost border border-base-content/15'
               }`}
             >
@@ -389,7 +389,7 @@ const AdminCosts = () => {
             No {requestFilter === 'all' ? '' : requestFilter} cost requests for {format(new Date(requestMonth + '-01'), 'MMMM yyyy')}.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
             {pendingRequests.map((req) => {
               const isBusy = requestActionId === req._id;
               return (
@@ -425,12 +425,12 @@ const AdminCosts = () => {
                   </div>
 
                   {req.status === 'pending' && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-base-content/10">
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleRequestAction(req._id, 'approve')}
-                        className="btn btn-success btn-sm rounded-lg"
+                        className="btn btn-success btn-sm rounded-lg w-full sm:w-auto"
                       >
                         <FaCheck /> Approve
                       </button>
@@ -438,7 +438,7 @@ const AdminCosts = () => {
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleRequestAction(req._id, 'reject')}
-                        className="btn btn-error btn-sm btn-outline rounded-lg"
+                        className="btn btn-error btn-sm btn-outline rounded-lg w-full sm:w-auto"
                       >
                         <FaTimes /> Reject
                       </button>

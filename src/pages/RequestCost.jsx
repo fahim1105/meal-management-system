@@ -14,6 +14,7 @@ const RequestCost = () => {
   const currentMonth = format(new Date(), 'yyyy-MM');
   const currentMonthLabel = format(new Date(), 'MMMM yyyy');
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [statusFilter, setStatusFilter] = useState('pending');
 
   // Deposit form
   const [depositAmount, setDepositAmount] = useState('');
@@ -43,6 +44,7 @@ const RequestCost = () => {
   });
 
   const requests = data?.requests || [];
+  const filteredRequests = statusFilter === 'all' ? requests : requests.filter((r) => r.status === statusFilter);
   const hasMealConfig = data?.hasMealConfig ?? false;
 
   const invalidate = () => {
@@ -307,17 +309,38 @@ const RequestCost = () => {
             value={selectedMonth}
             max={currentMonth}
             onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto"
+            className="input input-bordered input-sm bg-base-100 rounded-[10px] w-full sm:w-auto min-w-[190px] px-3"
           />
         </div>
 
-        {requests.length === 0 ? (
+        {/* Status Filter Tabs */}
+        <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:gap-2 mb-4">
+          {[
+            { key: 'pending', label: 'Pending' },
+            { key: 'approved', label: 'Approved' },
+            { key: 'rejected', label: 'Rejected' },
+            { key: 'all', label: 'All' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`btn btn-xs sm:btn-sm rounded-full px-2 sm:px-4 ${
+                statusFilter === tab.key ? 'btn-neutral' : 'btn-ghost border border-base-content/15'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {filteredRequests.length === 0 ? (
           <p className="text-sm text-base-content/60 py-6 text-center">
-            No cost requests found for {format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}.
+            No {statusFilter === 'all' ? '' : statusFilter} cost requests found for {format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}.
           </p>
         ) : (
-          <div className="space-y-3">
-            {requests.map((req) => {
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            {filteredRequests.map((req) => {
               const isEditing = editingId === req._id;
               const isBusy = actionLoadingId === req._id;
 
@@ -377,14 +400,14 @@ const RequestCost = () => {
                   )}
 
                   {req.status === 'pending' && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-base-content/10">
                       {isEditing ? (
                         <>
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleSaveEdit(req._id)}
-                            className="btn btn-success btn-sm rounded-lg"
+                            className="btn btn-success btn-sm rounded-lg w-full sm:w-auto"
                           >
                             <FaCheck /> Save
                           </button>
@@ -392,7 +415,7 @@ const RequestCost = () => {
                             type="button"
                             disabled={isBusy}
                             onClick={() => setEditingId(null)}
-                            className="btn btn-ghost btn-sm rounded-lg"
+                            className="btn btn-ghost btn-sm rounded-lg w-full sm:w-auto"
                           >
                             Cancel
                           </button>
@@ -403,7 +426,7 @@ const RequestCost = () => {
                             type="button"
                             disabled={isBusy}
                             onClick={() => startEdit(req)}
-                            className="btn btn-ghost btn-sm rounded-lg text-base-content/80"
+                            className="btn btn-ghost btn-sm border border-base-content/15 rounded-lg text-base-content/80 w-full sm:w-auto"
                             title="Edit request"
                           >
                             <FaEdit /> Edit
@@ -412,7 +435,7 @@ const RequestCost = () => {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleCancelRequest(req._id)}
-                            className="btn btn-ghost btn-sm rounded-lg text-error"
+                            className="btn btn-error btn-sm btn-outline rounded-lg w-full sm:w-auto"
                             title="Cancel request"
                           >
                             <FaTrash /> Cancel
