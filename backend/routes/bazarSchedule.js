@@ -4,6 +4,7 @@ import { verifyToken } from '../middleware/auth.js';
 import BazarSchedule from '../models/BazarSchedule.js';
 import Group from '../models/Group.js';
 import User from '../models/User.js';
+import { getPdfPalette, attachPdfThemeBackground } from '../services/pdfTheme.js';
 
 const router = express.Router();
 
@@ -33,17 +34,20 @@ router.get('/:month/pdf', verifyToken, async (req, res) => {
       return res.status(404).json({ error: 'No schedule found for this month' });
     }
 
+    const theme = req.query.theme === 'dark' ? 'dark' : 'light';
+    const palette = getPdfPalette(theme);
     const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
+    attachPdfThemeBackground(doc, palette);
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=bazar-schedule-${req.params.month}.pdf`);
     doc.pipe(res);
 
     // Header
-    doc.rect(0, 0, 595, 90).fill('#0d9488');
-    doc.fillColor('#ffffff').fontSize(24).font('Helvetica-Bold')
+    doc.rect(0, 0, 595, 90).fill(palette.headerBg);
+    doc.fillColor(palette.headerText).fontSize(24).font('Helvetica-Bold')
        .text('BAZAR SCHEDULE', 50, 28, { align: 'center' });
-    doc.fontSize(11).font('Helvetica')
+    doc.fillColor(palette.headerSub).fontSize(11).font('Helvetica')
        .text(`${group.name}  |  Month: ${req.params.month}`, 50, 60, { align: 'center' });
 
     const formatDate = (d) => {
@@ -53,23 +57,23 @@ router.get('/:month/pdf', verifyToken, async (req, res) => {
       return `${day} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
     };
     const infoY = 110;
-    doc.rect(50, infoY, 495, 40).stroke('#0d9488');
-    doc.fillColor('#000000').fontSize(10).font('Helvetica-Bold').text('Group Code:', 60, infoY + 14);
-    doc.font('Helvetica').text(group.groupCode, 140, infoY + 14);
-    doc.font('Helvetica-Bold').text('Generated:', 350, infoY + 14);
-    doc.font('Helvetica').text(formatDate(new Date()), 420, infoY + 14);
+    doc.rect(50, infoY, 495, 40).fillAndStroke(palette.surface, palette.border);
+    doc.fillColor(palette.text).fontSize(10).font('Helvetica-Bold').text('Group Code:', 60, infoY + 14);
+    doc.font('Helvetica').fillColor(palette.textMuted).text(group.groupCode, 140, infoY + 14);
+    doc.fillColor(palette.text).font('Helvetica-Bold').text('Generated:', 350, infoY + 14);
+    doc.font('Helvetica').fillColor(palette.textMuted).text(formatDate(new Date()), 420, infoY + 14);
 
     // Table header
     let y = 175;
-    doc.rect(50, y, 495, 25).fill('#0d9488');
-    doc.fillColor('#ffffff').fontSize(10).font('Helvetica-Bold');
+    doc.rect(50, y, 495, 25).fill(palette.tableHeaderBg);
+    doc.fillColor(palette.tableHeaderText).fontSize(10).font('Helvetica-Bold');
     doc.text('#', 60, y + 8, { width: 30 });
     doc.text('Member Name', 90, y + 8, { width: 180 });
     doc.text('From Date', 270, y + 8, { width: 120 });
     doc.text('To Date', 390, y + 8, { width: 120 });
 
     y += 25;
-    doc.fillColor('#000000').fontSize(10).font('Helvetica');
+    doc.fillColor(palette.text).fontSize(10).font('Helvetica');
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -83,10 +87,10 @@ router.get('/:month/pdf', verifyToken, async (req, res) => {
       const to = new Date(entry.toDate);
       const isActive = today >= from && today <= to;
 
-      if (i % 2 === 0) doc.rect(50, y, 495, 22).fill('#f0fdfa');
-      if (isActive) doc.rect(50, y, 495, 22).fill('#ccfbf1');
+      if (i % 2 === 0) doc.rect(50, y, 495, 22).fill(palette.rowAltBg);
+      if (isActive) doc.rect(50, y, 495, 22).fill(palette.accentSoft);
 
-      doc.fillColor('#000000');
+      doc.fillColor(palette.text);
       doc.text((i + 1).toString(), 60, y + 6, { width: 30 });
       doc.text(entry.name, 90, y + 6, { width: 180 });
       doc.text(formatDate(from), 270, y + 6, { width: 120 });

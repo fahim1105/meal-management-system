@@ -47,11 +47,13 @@ router.get('/download/:month', verifyToken, async (req, res) => {
 
     doc.pipe(res);
 
+    const theme = req.query.theme === 'dark' ? 'dark' : 'light';
     renderMonthlyReportPdf(doc, {
       group,
       month,
       finance,
       approvedFines,
+      theme,
       ...reportData,
     });
 
@@ -96,7 +98,8 @@ router.get('/history-pdf', verifyToken, async (req, res) => {
     );
 
     doc.pipe(res);
-    renderHistoryPdf(doc, { group, memberName, history });
+    const theme = req.query.theme === 'dark' ? 'dark' : 'light';
+    renderHistoryPdf(doc, { group, memberName, history, theme });
     doc.end();
   } catch (error) {
     console.error('History PDF generation error:', error);

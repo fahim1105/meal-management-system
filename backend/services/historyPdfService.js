@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { getPdfPalette, attachPdfThemeBackground } from './pdfTheme.js';
 
 const formatCurrency = (amount) => `BDT ${Number(amount).toFixed(2)}`;
 
@@ -32,7 +33,10 @@ const THEME = {
 /**
  * Render personal meal history PDF into an open PDFDocument.
  */
-export function renderHistoryPdf(doc, { group, memberName, history }) {
+export function renderHistoryPdf(doc, { group, memberName, history, theme = 'light' }) {
+  const p = getPdfPalette(theme);
+  attachPdfThemeBackground(doc, p);
+
   const activeMonths = history
     .filter((h) => h.inRange)
     .sort((a, b) => b.month.localeCompare(a.month));
@@ -40,33 +44,32 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
   const completedMonths = activeMonths.filter((h) => !h.isCurrentMonth && h.hasData);
 
   // ── Header banner ──
-  doc.rect(0, 0, 595, 100).fill(THEME.header);
-  doc.fillColor('#ffffff').fontSize(26).font('Helvetica-Bold')
+  doc.rect(0, 0, 595, 100).fill(p.headerBg);
+  doc.fillColor(p.headerText).fontSize(26).font('Helvetica-Bold')
     .text('MEAL HISTORY REPORT', 50, 28, { align: 'center', width: 495 });
-  doc.fillColor('#e0e7ff').fontSize(11).font('Helvetica')
+  doc.fillColor(p.headerSub).fontSize(11).font('Helvetica')
     .text(`${group.name}  |  All Months`, 50, 62, { align: 'center', width: 495 });
-  doc.fillColor('#c7d2fe').fontSize(10)
+  doc.fillColor(p.headerSub).fontSize(10)
     .text(`Member: ${memberName}`, 50, 78, { align: 'center', width: 495 });
 
   // ── Info box ──
   const infoY = 118;
-  doc.fillColor('#000000');
-  doc.rect(50, infoY, 495, 42).stroke(THEME.border);
-  doc.fontSize(10).font('Helvetica-Bold');
+  doc.rect(50, infoY, 495, 42).fillAndStroke(p.surface, p.border);
+  doc.fillColor(p.text).fontSize(10).font('Helvetica-Bold');
   doc.text('Group Code:', 60, infoY + 14);
-  doc.font('Helvetica').text(group.groupCode || '—', 140, infoY + 14);
-  doc.font('Helvetica-Bold').text('Generated:', 320, infoY + 14);
-  doc.font('Helvetica').text(formatDate(new Date()), 390, infoY + 14);
+  doc.font('Helvetica').fillColor(p.textMuted).text(group.groupCode || '—', 140, infoY + 14);
+  doc.fillColor(p.text).font('Helvetica-Bold').text('Generated:', 320, infoY + 14);
+  doc.font('Helvetica').fillColor(p.textMuted).text(formatDate(new Date()), 390, infoY + 14);
 
   let y = infoY + 60;
 
   // ── Monthly comparison table ──
-  doc.fontSize(13).font('Helvetica-Bold').fillColor(THEME.section)
+  doc.fontSize(13).font('Helvetica-Bold').fillColor(p.accent)
     .text('MONTHLY COMPARISON', 50, y);
   y += 22;
 
   if (activeMonths.length === 0) {
-    doc.fontSize(11).font('Helvetica').fillColor(THEME.muted)
+    doc.fontSize(11).font('Helvetica').fillColor(p.textMuted)
       .text('No history data available yet.', 50, y);
     y += 30;
   } else {
@@ -81,13 +84,13 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
     ];
 
     const drawTableHeader = () => {
-      doc.rect(50, y, 495, 22).fill(THEME.header);
-      doc.fillColor('#ffffff').fontSize(8).font('Helvetica-Bold');
+      doc.rect(50, y, 495, 22).fill(p.tableHeaderBg);
+      doc.fillColor(p.tableHeaderText).fontSize(8).font('Helvetica-Bold');
       cols.forEach((c) => {
         doc.text(c.label, c.x, y + 7, { width: c.w });
       });
       y += 22;
-      doc.fillColor('#000000');
+      doc.fillColor(p.text);
     };
 
     drawTableHeader();
@@ -100,31 +103,31 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
       }
 
       const rowH = 22;
-      if (index % 2 === 0) doc.rect(50, y, 495, rowH).fill(THEME.rowAlt);
+      if (index % 2 === 0) doc.rect(50, y, 495, rowH).fill(p.rowAltBg);
 
       const label = row.isCurrentMonth
         ? `${monthLabel(row.month)}*`
         : monthLabel(row.month);
 
-      doc.fillColor('#000000').fontSize(8).font('Helvetica');
+      doc.fillColor(p.text).fontSize(8).font('Helvetica');
       doc.text(label, cols[0].x, y + 7, { width: cols[0].w });
       doc.text(row.managerName || '—', cols[1].x, y + 7, { width: cols[1].w, ellipsis: true });
       doc.text(String(row.totalMeals), cols[2].x, y + 7, { width: cols[2].w });
       doc.text(formatCurrency(row.mealRate), cols[3].x, y + 7, { width: cols[3].w });
-      doc.fillColor(THEME.positive);
+      doc.fillColor(p.pos);
       doc.text(formatCurrency(row.deposit), cols[4].x, y + 7, { width: cols[4].w });
       doc.fillColor('#ea580c');
       doc.text(formatCurrency(row.cost), cols[5].x, y + 7, { width: cols[5].w });
-      doc.fillColor(row.balance >= 0 ? THEME.positive : THEME.negative).font('Helvetica-Bold');
+      doc.fillColor(row.balance >= 0 ? p.pos : p.neg).font('Helvetica-Bold');
       doc.text(formatCurrency(row.balance), cols[6].x, y + 7, { width: cols[6].w });
-      doc.fillColor('#000000').font('Helvetica');
+      doc.fillColor(p.text).font('Helvetica');
 
       y += rowH;
     });
 
     if (activeMonths.some((h) => h.isCurrentMonth)) {
       y += 8;
-      doc.fontSize(8).fillColor(THEME.muted)
+      doc.fontSize(8).fillColor(p.textMuted)
         .text('* Running month — figures may change until month ends', 50, y);
       y += 16;
     }
@@ -142,29 +145,29 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
     y = 50;
   }
 
-  doc.fontSize(13).font('Helvetica-Bold').fillColor(THEME.section)
+  doc.fontSize(13).font('Helvetica-Bold').fillColor(p.accent)
     .text('OVERALL MEAL DISTRIBUTION', 50, y);
   y += 8;
-  doc.fontSize(9).font('Helvetica').fillColor(THEME.muted)
+  doc.fontSize(9).font('Helvetica').fillColor(p.textMuted)
     .text('Completed months combined (excludes running month)', 50, y + 10);
   y += 30;
 
   if (mealTotal === 0) {
-    doc.fontSize(10).fillColor(THEME.muted)
+    doc.fontSize(10).fillColor(p.textMuted)
       .text('No completed meal data yet.', 50, y);
     y += 20;
   } else {
     const parts = [
-      { name: 'Breakfast', count: totalBreakfast, color: THEME.breakfast },
-      { name: 'Lunch', count: totalLunch, color: THEME.lunch },
-      { name: 'Dinner', count: totalDinner, color: THEME.dinner },
-    ].filter((p) => p.count > 0);
+      { name: 'Breakfast', count: totalBreakfast, color: p.isDark ? '#f59e0b' : '#d97706' },
+      { name: 'Lunch', count: totalLunch, color: p.accent },
+      { name: 'Dinner', count: totalDinner, color: p.isDark ? '#60a5fa' : '#475569' },
+    ].filter((part) => part.count > 0);
 
     // Percentage text line
     const pctLine = parts
-      .map((p) => `${p.name}: ${((p.count / mealTotal) * 100).toFixed(0)}%`)
+      .map((part) => `${part.name}: ${((part.count / mealTotal) * 100).toFixed(0)}%`)
       .join('  |  ');
-    doc.fontSize(11).font('Helvetica-Bold').fillColor('#1e293b').text(pctLine, 50, y, {
+    doc.fontSize(11).font('Helvetica-Bold').fillColor(p.text).text(pctLine, 50, y, {
       width: 495,
       align: 'center',
     });
@@ -175,17 +178,17 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
     const barWidth = 495;
     const barHeight = 18;
 
-      parts.forEach((p) => {
-      const pct = p.count / mealTotal;
+    parts.forEach((part) => {
+      const pct = part.count / mealTotal;
       const fillW = Math.max(4, Math.round(barWidth * pct));
 
-      doc.fontSize(9).font('Helvetica').fillColor('#334155')
-        .text(`${p.name}  (${p.count} meals)`, barLeft, y);
+      doc.fontSize(9).font('Helvetica').fillColor(p.textMuted)
+        .text(`${part.name}  (${part.count} meals)`, barLeft, y);
       y += 14;
 
-      doc.rect(barLeft, y, barWidth, barHeight).fill('#f1f5f9');
-      doc.rect(barLeft, y, fillW, barHeight).fill(p.color);
-      doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
+      doc.rect(barLeft, y, barWidth, barHeight).fill(p.surface);
+      doc.rect(barLeft, y, fillW, barHeight).fill(part.color);
+      doc.fillColor(p.isDark ? '#1c241b' : '#ffffff').font('Helvetica-Bold').fontSize(8)
         .text(`${(pct * 100).toFixed(0)}%`, barLeft + 6, y + 5, {
           width: Math.max(fillW - 8, 30),
         });
@@ -201,7 +204,7 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
       doc.addPage();
       y = 50;
     }
-    doc.fontSize(8).fillColor(THEME.muted).font('Helvetica')
+    doc.fontSize(8).fillColor(p.textMuted).font('Helvetica')
       .text(
         `Not in group during: ${gapMonths.map((h) => monthLabel(h.month)).join(', ')}`,
         50,
@@ -214,7 +217,7 @@ export function renderHistoryPdf(doc, { group, memberName, history }) {
   const pageCount = doc.bufferedPageRange().count;
   for (let i = 0; i < pageCount; i++) {
     doc.switchToPage(i);
-    doc.fontSize(8).font('Helvetica').fillColor(THEME.muted).text(
+    doc.fontSize(8).font('Helvetica').fillColor(p.textMuted).text(
       `Page ${i + 1} of ${pageCount}  |  Generated on ${formatDate(new Date())}  |  Mess Manager`,
       50,
       770,

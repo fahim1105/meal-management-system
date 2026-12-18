@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import burgerToast from './BurgerToast';
@@ -10,6 +11,7 @@ import { queryKeys, fetchSchedule } from '../lib/queries';
 
 const BazarSchedule = ({ group, isManager }) => {
   const { getAuthHeaders, userData } = useAuth();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const [currentMonth, setCurrentMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [downloading, setDownloading] = useState(false);
@@ -68,7 +70,7 @@ const BazarSchedule = ({ group, isManager }) => {
     setDownloading(true);
     try {
       const headers = await getAuthHeaders();
-      const res = await axios.get(`${API_URL}/bazar-schedule/${currentMonth}/pdf`, {
+      const res = await axios.get(`${API_URL}/bazar-schedule/${currentMonth}/pdf?theme=${theme}`, {
         headers,
         responseType: 'blob'
       });

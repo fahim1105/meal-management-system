@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { format } from 'date-fns';
@@ -20,6 +21,7 @@ const AdminControl = () => {
   const [loading, setLoading] = useState(false);
 
   const { userData, getAuthHeaders, refreshUserToken } = useAuth();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -53,7 +55,7 @@ const AdminControl = () => {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.get(
-        `${API_URL}/report/download/${downloadMonth}`,
+        `${API_URL}/report/download/${downloadMonth}?theme=${theme}`,
         { 
           headers,
           responseType: 'blob'

@@ -36,8 +36,8 @@ const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
   const navLinkClass = ({ isActive }) =>
     `flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 ${
       isActive
-        ? 'bg-primary text-white shadow-lg scale-105 font-semibold'
-        : 'text-neutral-content/60 hover:text-neutral-content hover:bg-neutral-content/5 active:scale-95'
+        ? 'bg-[#f5f5f4] text-neutral shadow-md scale-105 font-semibold'
+        : 'text-neutral-content/90 hover:text-neutral-content hover:bg-white/10 active:scale-95'
     }`;
 
   // State A: Logged out - show only Home
@@ -46,7 +46,7 @@ const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
       <div className={`lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md transition-transform duration-300 ${
         isVisible ? 'translate-y-0' : 'translate-y-32'
       }`}>
-        <div className="bg-neutral rounded-3xl shadow-lg border border-neutral-content/10 px-6 py-3">
+        <div className="bg-neutral/95 backdrop-blur-md rounded-3xl shadow-xl border border-white/15 px-6 py-3">
           <div className="flex justify-center items-center">
             <NavLink
               to="/"
@@ -67,7 +67,7 @@ const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
       <div className={`lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md transition-transform duration-300 ${
         isVisible ? 'translate-y-0' : 'translate-y-32'
       }`}>
-        <div className="bg-neutral rounded-3xl shadow-lg border border-neutral-content/10 px-6 py-3">
+        <div className="bg-neutral/95 backdrop-blur-md rounded-3xl shadow-xl border border-white/15 px-6 py-3">
           <div className="flex justify-around items-center gap-2">
             <NavLink
               to="/"
@@ -94,7 +94,7 @@ const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
     <div className={`lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md transition-transform duration-300 ${
       isVisible ? 'translate-y-0' : 'translate-y-32'
     }`}>
-      <div className="bg-neutral rounded-3xl shadow-lg border border-neutral-content/10 px-2 py-3">
+      <div className="bg-neutral/95 backdrop-blur-md rounded-3xl shadow-xl border border-white/15 px-2 py-3">
         <div className="flex justify-around items-center">
           <NavLink
             to="/"

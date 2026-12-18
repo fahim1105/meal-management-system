@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useNavigate } from 'react-router';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
@@ -18,6 +19,7 @@ const ManagerSettings = ({ group, onUpdate }) => {
   const [downloading, setDownloading] = useState(false);
   const [sendingReport, setSendingReport] = useState(false);
   const { getAuthHeaders, userData, refreshUserToken } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentMonth = format(new Date(), 'yyyy-MM');
@@ -309,7 +311,7 @@ const ManagerSettings = ({ group, onUpdate }) => {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.get(
-        `${API_URL}/report/download/${downloadMonth}`,
+        `${API_URL}/report/download/${downloadMonth}?theme=${theme}`,
         { 
           headers,
           responseType: 'blob' // Important for file download

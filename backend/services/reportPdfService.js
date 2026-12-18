@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { getPdfPalette, attachPdfThemeBackground } from './pdfTheme.js';
 
 const formatCurrency = (amount) => `BDT ${Number(amount).toFixed(2)}`;
 
@@ -93,7 +94,9 @@ export function computeReportData(group, finance, mealSheet) {
 }
 
 /** Draw full monthly report into an open PDFDocument. */
-export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFines = [], memberStats, totalBazar, totalMeals, mealRate }) {
+export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFines = [], theme = 'light', memberStats, totalBazar, totalMeals, mealRate }) {
+  const p = getPdfPalette(theme);
+  attachPdfThemeBackground(doc, p);
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
@@ -109,31 +112,31 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
     return name;
   };
 
-  doc.rect(0, 0, 595, 100).fill('#3b82f6');
-  doc.fillColor('#ffffff').fontSize(28).font('Helvetica-Bold')
+  doc.rect(0, 0, 595, 100).fill(p.headerBg);
+  doc.fillColor(p.headerText).fontSize(28).font('Helvetica-Bold')
     .text('MESS MANAGEMENT REPORT', 50, 35, { align: 'center' });
-  doc.fillColor('#ffffff').fontSize(12).font('Helvetica')
+  doc.fillColor(p.headerSub).fontSize(12).font('Helvetica')
     .text('Monthly Financial & Meal Report', 50, 70, { align: 'center' });
-  doc.fillColor('#000000').moveDown(3);
+  doc.fillColor(p.text).moveDown(3);
 
   const infoY = 120;
-  doc.rect(50, infoY, 495, 75).stroke('#3b82f6');
-  doc.fontSize(11).font('Helvetica-Bold');
+  doc.rect(50, infoY, 495, 75).fillAndStroke(p.surface, p.border);
+  doc.fillColor(p.text).fontSize(11).font('Helvetica-Bold');
   doc.text('Group Name:', 60, infoY + 10);
-  doc.font('Helvetica').text(group.name, 150, infoY + 10);
-  doc.font('Helvetica-Bold').text('Group Code:', 350, infoY + 10);
-  doc.font('Helvetica').text(group.groupCode, 430, infoY + 10);
-  doc.font('Helvetica-Bold').text('Report Month:', 60, infoY + 30);
-  doc.font('Helvetica').text(month, 150, infoY + 30);
-  doc.font('Helvetica-Bold').text('Generated:', 350, infoY + 30);
-  doc.font('Helvetica').text(formatDate(new Date()), 430, infoY + 30);
-  doc.font('Helvetica-Bold').text('Manager:', 60, infoY + 50);
-  doc.font('Helvetica').text(managerName, 150, infoY + 50);
+  doc.font('Helvetica').fillColor(p.textMuted).text(group.name, 150, infoY + 10);
+  doc.fillColor(p.text).font('Helvetica-Bold').text('Group Code:', 350, infoY + 10);
+  doc.font('Helvetica').fillColor(p.textMuted).text(group.groupCode, 430, infoY + 10);
+  doc.fillColor(p.text).font('Helvetica-Bold').text('Report Month:', 60, infoY + 30);
+  doc.font('Helvetica').fillColor(p.textMuted).text(month, 150, infoY + 30);
+  doc.fillColor(p.text).font('Helvetica-Bold').text('Generated:', 350, infoY + 30);
+  doc.font('Helvetica').fillColor(p.textMuted).text(formatDate(new Date()), 430, infoY + 30);
+  doc.fillColor(p.text).font('Helvetica-Bold').text('Manager:', 60, infoY + 50);
+  doc.font('Helvetica').fillColor(p.textMuted).text(managerName, 150, infoY + 50);
 
   const summaryY = 215;
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#3b82f6').text('FINANCIAL OVERVIEW', 50, summaryY);
-  doc.fillColor('#000000');
-  doc.rect(50, summaryY + 25, 495, 100).stroke('#e5e7eb');
+  doc.fontSize(14).font('Helvetica-Bold').fillColor(p.accent).text('FINANCIAL OVERVIEW', 50, summaryY);
+  doc.rect(50, summaryY + 25, 495, 100).fillAndStroke(p.surface, p.border);
+  doc.fillColor(p.text);
 
   const summaryData = [
     ['Total Bazar Cost:', formatCurrency(totalBazar)],
@@ -156,12 +159,12 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
     currentY = 50;
   }
 
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#3b82f6').text('MEMBER DETAILS', 50, currentY);
+  doc.fontSize(14).font('Helvetica-Bold').fillColor(p.accent).text('MEMBER DETAILS', 50, currentY);
   currentY += 30;
-  doc.fillColor('#000000');
+  doc.fillColor(p.text);
 
-  doc.rect(50, currentY, 495, 25).fill('#3b82f6');
-  doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold');
+  doc.rect(50, currentY, 495, 25).fill(p.tableHeaderBg);
+  doc.fillColor(p.tableHeaderText).fontSize(9).font('Helvetica-Bold');
   doc.text('Name', 55, currentY + 8, { width: 90 });
   doc.text('Own', 145, currentY + 8, { width: 40, align: 'center' });
   doc.text('Guest', 185, currentY + 8, { width: 40, align: 'center' });
@@ -170,28 +173,28 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
   doc.text('Cost', 345, currentY + 8, { width: 80, align: 'right' });
   doc.text('Balance', 425, currentY + 8, { width: 110, align: 'right' });
   currentY += 25;
-  doc.fillColor('#000000').fontSize(9).font('Helvetica');
+  doc.fillColor(p.text).fontSize(9).font('Helvetica');
 
   Object.values(memberStats).forEach((stats, index) => {
     if (currentY > 720) {
       doc.addPage();
       currentY = 50;
     }
-    if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill('#f9fafb');
-    doc.fillColor('#000000');
+    if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill(p.rowAltBg);
+    doc.fillColor(p.text);
     doc.text(stats.name, 55, currentY + 5, { width: 90 });
     doc.text(stats.ownMeals.toString(), 145, currentY + 5, { width: 40, align: 'center' });
     doc.text(stats.guestMeals.toString(), 185, currentY + 5, { width: 40, align: 'center' });
     doc.text(stats.totalMeals.toString(), 225, currentY + 5, { width: 40, align: 'center' });
     doc.text(formatCurrency(stats.deposit), 265, currentY + 5, { width: 80, align: 'right' });
     doc.text(formatCurrency(stats.cost), 345, currentY + 5, { width: 80, align: 'right' });
-    doc.fillColor(stats.balance >= 0 ? '#10b981' : '#ef4444');
+    doc.fillColor(stats.balance >= 0 ? p.pos : p.neg);
     doc.text(formatCurrency(stats.balance), 425, currentY + 5, { width: 110, align: 'right' });
-    doc.fillColor('#000000');
+    doc.fillColor(p.text);
     currentY += 20;
   });
 
-  doc.rect(50, currentY, 495, 0).stroke('#e5e7eb');
+  doc.rect(50, currentY, 495, 0).stroke(p.border);
   currentY += 30;
 
   if (currentY > 650) {
@@ -199,26 +202,26 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
     currentY = 50;
   }
 
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#3b82f6').text('MEAL TYPE BREAKDOWN', 50, currentY);
+  doc.fontSize(14).font('Helvetica-Bold').fillColor(p.accent).text('MEAL TYPE BREAKDOWN', 50, currentY);
   currentY += 30;
-  doc.fillColor('#000000');
+  doc.fillColor(p.text);
 
-  doc.rect(50, currentY, 495, 25).fill('#3b82f6');
-  doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold');
+  doc.rect(50, currentY, 495, 25).fill(p.tableHeaderBg);
+  doc.fillColor(p.tableHeaderText).fontSize(9).font('Helvetica-Bold');
   doc.text('Name', 55, currentY + 8, { width: 200 });
   doc.text('Breakfast', 255, currentY + 8, { width: 80, align: 'center' });
   doc.text('Lunch', 335, currentY + 8, { width: 80, align: 'center' });
   doc.text('Dinner', 415, currentY + 8, { width: 120, align: 'center' });
   currentY += 25;
-  doc.fillColor('#000000').fontSize(9).font('Helvetica');
+  doc.fillColor(p.text).fontSize(9).font('Helvetica');
 
   Object.values(memberStats).forEach((stats, index) => {
     if (currentY > 720) {
       doc.addPage();
       currentY = 50;
     }
-    if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill('#f9fafb');
-    doc.fillColor('#000000');
+    if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill(p.rowAltBg);
+    doc.fillColor(p.text);
     doc.text(stats.name, 55, currentY + 5, { width: 200 });
     doc.text(stats.breakfastCount.toString(), 255, currentY + 5, { width: 80, align: 'center' });
     doc.text(stats.lunchCount.toString(), 335, currentY + 5, { width: 80, align: 'center' });
@@ -226,7 +229,7 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
     currentY += 20;
   });
 
-  doc.rect(50, currentY, 495, 0).stroke('#e5e7eb');
+  doc.rect(50, currentY, 495, 0).stroke(p.border);
   currentY += 30;
 
   if (finance?.bazarCosts?.length > 0) {
@@ -235,34 +238,34 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
       currentY = 50;
     }
 
-    doc.fontSize(14).font('Helvetica-Bold').fillColor('#3b82f6').text('BAZAR HISTORY', 50, currentY);
+    doc.fontSize(14).font('Helvetica-Bold').fillColor(p.accent).text('BAZAR HISTORY', 50, currentY);
     currentY += 30;
-    doc.fillColor('#000000');
+    doc.fillColor(p.text);
 
-    doc.rect(50, currentY, 495, 25).fill('#3b82f6');
-    doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold');
+    doc.rect(50, currentY, 495, 25).fill(p.tableHeaderBg);
+    doc.fillColor(p.tableHeaderText).fontSize(9).font('Helvetica-Bold');
     doc.text('Date', 55, currentY + 8, { width: 100 });
     doc.text('Amount', 155, currentY + 8, { width: 120, align: 'right' });
     doc.text('Description', 295, currentY + 8, { width: 240 });
     currentY += 25;
-    doc.fillColor('#000000').fontSize(9).font('Helvetica');
+    doc.fillColor(p.text).fontSize(9).font('Helvetica');
 
     finance.bazarCosts.forEach((bazar, index) => {
       if (currentY > 720) {
         doc.addPage();
         currentY = 50;
       }
-      if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill('#f9fafb');
-      doc.fillColor('#000000');
+      if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill(p.rowAltBg);
+      doc.fillColor(p.text);
       doc.text(formatDate(new Date(bazar.date)), 55, currentY + 5, { width: 100 });
       doc.text(formatCurrency(bazar.amount), 155, currentY + 5, { width: 120, align: 'right' });
       doc.text(bazar.description || '-', 295, currentY + 5, { width: 240 });
       currentY += 20;
     });
 
-    doc.rect(50, currentY, 495, 0).stroke('#e5e7eb');
+    doc.rect(50, currentY, 495, 0).stroke(p.border);
     currentY += 5;
-    doc.rect(50, currentY, 495, 25).fill('#e5e7eb');
+    doc.rect(50, currentY, 495, 25).fill(p.surfaceAlt);
     doc.fontSize(10).font('Helvetica-Bold');
     doc.text('TOTAL', 55, currentY + 8, { width: 100 });
     doc.text(formatCurrency(totalBazar), 155, currentY + 8, { width: 100, align: 'right' });
@@ -290,15 +293,15 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
 
     doc.fontSize(14).font('Helvetica-Bold').fillColor('#dc2626').text(fineSectionTitle, 50, currentY);
     currentY += 28;
-    doc.fillColor('#000000');
+    doc.fillColor(p.text);
 
     doc.rect(50, currentY, 495, 25).fill('#dc2626');
-    doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold');
+    doc.fillColor(p.tableHeaderText).fontSize(9).font('Helvetica-Bold');
     doc.text('Member', 55, currentY + 8, { width: 200 });
     doc.text('Count', 255, currentY + 8, { width: 80, align: 'center' });
     doc.text('Total Fine', 345, currentY + 8, { width: 190, align: 'right' });
     currentY += 25;
-    doc.fillColor('#000000').font('Helvetica');
+    doc.fillColor(p.text).font('Helvetica');
 
     Object.values(fineTotals)
       .filter((s) => s.count > 0)
@@ -309,12 +312,12 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
           currentY = 50;
         }
         if (index % 2 === 0) doc.rect(50, currentY, 495, 20).fill('#fef2f2');
-        doc.fillColor('#000000');
+        doc.fillColor(p.text);
         doc.text(stats.name, 55, currentY + 5, { width: 200 });
         doc.text(stats.count.toString(), 255, currentY + 5, { width: 80, align: 'center' });
         doc.fillColor('#dc2626').font('Helvetica-Bold');
         doc.text(formatCurrency(stats.total), 345, currentY + 5, { width: 190, align: 'right' });
-        doc.fillColor('#000000').font('Helvetica');
+        doc.fillColor(p.text).font('Helvetica');
         currentY += 20;
       });
 
@@ -341,14 +344,14 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
 
     const drawFineDetailsHeader = () => {
       doc.rect(50, currentY, 495, 22).fill('#dc2626');
-      doc.fillColor('#ffffff').fontSize(8).font('Helvetica-Bold');
+      doc.fillColor(p.tableHeaderText).fontSize(8).font('Helvetica-Bold');
       doc.text('Date', fineCols.date.x, currentY + 7, { width: fineCols.date.w });
       doc.text('Member', fineCols.member.x, currentY + 7, { width: fineCols.member.w });
       doc.text('Issued By', fineCols.issuedBy.x, currentY + 7, { width: fineCols.issuedBy.w });
       doc.text('Amount', fineCols.amount.x, currentY + 7, { width: fineCols.amount.w });
       doc.text('Reason', fineCols.reason.x, currentY + 7, { width: fineCols.reason.w });
       currentY += 22;
-      doc.fillColor('#000000');
+      doc.fillColor(p.text);
     };
 
     drawFineDetailsHeader();
@@ -368,13 +371,13 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
       if (index % 2 === 0) doc.rect(50, currentY, 495, rowHeight).fill('#fff7ed');
 
       const textY = currentY + FINE_ROW_PAD;
-      doc.fillColor('#000000').font('Helvetica');
+      doc.fillColor(p.text).font('Helvetica');
       doc.text(formatShortDate(new Date(fine.createdAt)), fineCols.date.x, textY, { width: fineCols.date.w });
       doc.text(fine.targetUserName, fineCols.member.x, textY, { width: fineCols.member.w });
       doc.text(getIssuedByName(fine), fineCols.issuedBy.x, textY, { width: fineCols.issuedBy.w });
       doc.fillColor('#dc2626').font('Helvetica-Bold');
       doc.text(formatCurrency(fine.amount), fineCols.amount.x, textY, { width: fineCols.amount.w });
-      doc.fillColor('#000000').font('Helvetica');
+      doc.fillColor(p.text).font('Helvetica');
       doc.text(reason, fineCols.reason.x, textY, { width: fineCols.reason.w });
 
       currentY += rowHeight;
@@ -384,7 +387,7 @@ export function renderMonthlyReportPdf(doc, { group, month, finance, approvedFin
   const pageCount = doc.bufferedPageRange().count;
   for (let i = 0; i < pageCount; i++) {
     doc.switchToPage(i);
-    doc.fontSize(8).font('Helvetica').fillColor('#6b7280').text(
+    doc.fontSize(8).font('Helvetica').fillColor(p.textMuted).text(
       `Page ${i + 1} of ${pageCount} | Generated on ${formatDate(new Date())} | This is a computer-generated report`,
       50,
       770,

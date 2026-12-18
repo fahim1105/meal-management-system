@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -15,6 +16,7 @@ import {
 
 const MyHistory = () => {
   const { userData, getAuthHeaders } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const API_URL = import.meta.env.VITE_API_URL;
   const [exporting, setExporting] = useState(false);
@@ -69,7 +71,7 @@ const MyHistory = () => {
     setExporting(true);
     try {
       const headers = await getAuthHeaders();
-      const response = await axios.get(`${API_URL}/report/history-pdf`, {
+      const response = await axios.get(`${API_URL}/report/history-pdf?theme=${theme}`, {
         headers,
         responseType: 'blob',
       });
