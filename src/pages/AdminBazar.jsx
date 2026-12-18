@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { format, differenceInDays, parseISO } from 'date-fns';
+import { format, differenceInDays, parseISO, subMonths, getDaysInMonth, startOfMonth, getDay } from 'date-fns';
 import axios from 'axios';
 import burgerToast from '../components/BurgerToast';
 import LottieLoader from '../components/LottieLoader';
 import { queryKeys, fetchGroup, fetchSchedule } from '../lib/queries';
-import { FaCalendarCheck, FaSave, FaCalendarAlt, FaRegCalendarAlt } from 'react-icons/fa';
+import { FaCalendarCheck, FaSave, FaCalendarAlt, FaRegCalendarAlt, FaMagic, FaCopy, FaSyncAlt, FaCalendarDay, FaRedo } from 'react-icons/fa';
 import PageTitle from '../components/Admin/PageTitle';
 import MemberAvatar from '../components/Admin/MemberAvatar';
 import StickySaveBar from '../components/Admin/StickySaveBar';
@@ -52,6 +52,11 @@ const AdminBazar = () => {
   const [scheduleMonth, setScheduleMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [ranges, setRanges] = useState({});
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [mode, setMode] = useState('range'); // 'range' | 'auto' | 'specific' | 'weekly'
+  const [daysPerMember, setDaysPerMember] = useState(5);
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [specificDatesMap, setSpecificDatesMap] = useState({}); // { 'YYYY-MM-DD': userId }
+  const [weekdayMap, setWeekdayMap] = useState({}); // { 0..6: userId }
 
   const { userData, getAuthHeaders } = useAuth();
   const queryClient = useQueryClient();
@@ -70,6 +75,13 @@ const AdminBazar = () => {
     queryFn: () => fetchSchedule(getAuthHeaders, scheduleMonth),
     enabled: !!group,
     refetchInterval: 1000 * 10, // Auto-refresh every 10 seconds
+  });
+
+  const prevMonthStr = format(subMonths(new Date(scheduleMonth + '-01'), 1), 'yyyy-MM');
+  const { data: prevSchedule } = useQuery({
+    queryKey: queryKeys.schedule(prevMonthStr),
+    queryFn: () => fetchSchedule(getAuthHeaders, prevMonthStr),
+    enabled: !!group,
   });
 
   useEffect(() => {
@@ -95,26 +107,117 @@ const AdminBazar = () => {
     setRanges(prev => ({ ...prev, [userId]: { ...prev[userId], [field]: value } }));
   };
 
-  const handleSaveSchedule = async () => {
-    const filled = activeMembers.filter(m => ranges[m.userId]?.fromDate && ranges[m.userId]?.toDate);
-    if (!filled.length) { 
-      burgerToast.error('Please set at least one member range'); 
-      return; 
+  const totalDaysInMonth = getDaysInMonth(new Date(scheduleMonth + '-01'));
+  const padDay = (d) => `${scheduleMonth}-${String(d).padStart(2, '0')}`;
+
+  const handleAutoSplit = () => {
+    if (!activeMembers.length) return;
+    const perMember = Math.max(1, Number(daysPerMember) || 5);
+    const nextRanges = {};
+    let day = 1;
+    let idx = 0;
+    while (day <= totalDaysInMonth && idx < activeMembers.length) {
+      const m = activeMembers[idx];
+      const endDay = Math.min(totalDaysInMonth, day + perMember - 1);
+      nextRanges[m.userId] = {
+        fromDate: padDay(day),
+        toDate: padDay(endDay),
+      };
+      day = endDay + 1;
+      idx++;
     }
-    for (const m of filled) {
-      if (ranges[m.userId].toDate < ranges[m.userId].fromDate) {
-        burgerToast.error(`${m.name}: End date must be after start date`); 
+    setRanges(nextRanges);
+    setMode('range');
+    burgerToast.success('Auto-split generated! Review and click Save.');
+  };
+
+  const handleCopyOrRotateLastMonth = (rotate = false) => {
+    if (!prevSchedule?.ranges?.length) {
+      burgerToast.error('No schedule found in previous month');
+      return;
+    }
+    const prevRanges = prevSchedule.ranges;
+    const nextRanges = {};
+    prevRanges.forEach((r, i) => {
+      const targetMember = rotate
+        ? prevRanges[(i + 1) % prevRanges.length]
+        : r;
+      const fromDay = Math.min(totalDaysInMonth, new Date(r.fromDate).getUTCDate());
+      const toDay = Math.min(totalDaysInMonth, new Date(r.toDate).getUTCDate());
+      nextRanges[targetMember.userId] = {
+        fromDate: padDay(fromDay),
+        toDate: padDay(Math.max(fromDay, toDay)),
+      };
+    });
+    setRanges(nextRanges);
+    setMode('range');
+    burgerToast.success(rotate ? 'Rotated from last month!' : 'Copied from last month!');
+  };
+
+  const toggleSpecificDate = (dateStr) => {
+    if (!selectedMemberId) {
+      burgerToast.error('Please select a member first');
+      return;
+    }
+    setSpecificDatesMap((prev) => {
+      const next = { ...prev };
+      if (next[dateStr] === selectedMemberId) {
+        delete next[dateStr];
+      } else {
+        next[dateStr] = selectedMemberId;
+      }
+      return next;
+    });
+  };
+
+  const handleSaveSchedule = async () => {
+    let payload = [];
+
+    if (mode === 'specific') {
+      payload = Object.entries(specificDatesMap).map(([dateStr, userId]) => ({
+        userId,
+        fromDate: dateStr,
+        toDate: dateStr,
+      }));
+      if (!payload.length) {
+        burgerToast.error('Please select at least one date on the calendar');
         return;
       }
+    } else if (mode === 'weekly') {
+      for (let d = 1; d <= totalDaysInMonth; d++) {
+        const dateStr = padDay(d);
+        const dow = getDay(new Date(dateStr + 'T00:00:00'));
+        const userId = weekdayMap[dow];
+        if (userId) {
+          payload.push({ userId, fromDate: dateStr, toDate: dateStr });
+        }
+      }
+      if (!payload.length) {
+        burgerToast.error('Please assign at least one weekday to a member');
+        return;
+      }
+    } else {
+      const filled = activeMembers.filter(m => ranges[m.userId]?.fromDate && ranges[m.userId]?.toDate);
+      if (!filled.length) {
+        burgerToast.error('Please set at least one member range');
+        return;
+      }
+      for (const m of filled) {
+        if (ranges[m.userId].toDate < ranges[m.userId].fromDate) {
+          burgerToast.error(`${m.name}: End date must be after start date`);
+          return;
+        }
+      }
+      payload = filled.map(m => ({
+        userId: m.userId,
+        fromDate: ranges[m.userId].fromDate,
+        toDate: ranges[m.userId].toDate,
+      }));
     }
+
     setSavingSchedule(true);
     try {
       const headers = await getAuthHeaders();
-      const payload = filled.map(m => ({ 
-        userId: m.userId, 
-        fromDate: ranges[m.userId].fromDate, 
-        toDate: ranges[m.userId].toDate 
-      }));
       await axios.post(`${API_URL}/bazar-schedule`, { 
         month: scheduleMonth, 
         ranges: payload 
@@ -152,25 +255,192 @@ const AdminBazar = () => {
         subtitle="Assign bazar duty date ranges to members"
       />
 
-      {/* Select Month */}
-      <div className="mb-[18px] max-w-full">
-        <label htmlFor="schedule-month" className="block text-[14.5px] font-[600] text-base-content mb-2">
-          Select Month
-        </label>
-        <input
-          id="schedule-month"
-          type="month"
-          className="block w-full max-w-[13.75rem] min-w-0 px-[14px] py-[12px] rounded-xl border-[1.5px] bg-base-200 text-base-content cursor-pointer focus:outline-none focus:ring-3"
-          style={{ 
-            borderColor: 'var(--ad-line)',
-            '--tw-ring-color': 'color-mix(in oklab, var(--color-neutral) 28%, transparent)'
-          }}
-          value={scheduleMonth}
-          onChange={e => setScheduleMonth(e.target.value)}
-        />
+      {/* Select Month + Copy/Rotate from Last Month */}
+      <div className="mb-[18px] flex flex-col sm:flex-row sm:items-end justify-between gap-3 max-w-full">
+        <div>
+          <label htmlFor="schedule-month" className="block text-[14.5px] font-[600] text-base-content mb-2">
+            Select Month
+          </label>
+          <input
+            id="schedule-month"
+            type="month"
+            className="block w-full max-w-[13.75rem] min-w-0 px-[14px] py-[12px] rounded-xl border-[1.5px] bg-base-200 text-base-content cursor-pointer focus:outline-none focus:ring-3"
+            style={{ 
+              borderColor: 'var(--ad-line)',
+              '--tw-ring-color': 'color-mix(in oklab, var(--color-neutral) 28%, transparent)'
+            }}
+            value={scheduleMonth}
+            onChange={e => setScheduleMonth(e.target.value)}
+          />
+        </div>
+
+        {prevSchedule?.ranges?.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleCopyOrRotateLastMonth(false)}
+              className="btn btn-sm rounded-xl bg-base-200 border border-base-content/15 hover:bg-base-300"
+            >
+              <FaCopy className="text-xs" /> Copy Last Month
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCopyOrRotateLastMonth(true)}
+              className="btn btn-sm rounded-xl bg-base-200 border border-base-content/15 hover:bg-base-300"
+            >
+              <FaSyncAlt className="text-xs" /> Rotate Order
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Member Cards Grid */}
+      {/* Mode Selector Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
+        {[
+          { key: 'range', label: 'Date Range', icon: FaCalendarAlt },
+          { key: 'auto', label: 'Auto-Split', icon: FaMagic },
+          { key: 'specific', label: 'Specific Dates', icon: FaCalendarDay },
+          { key: 'weekly', label: 'Weekly Rotation', icon: FaRedo },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setMode(t.key)}
+              className={`btn btn-sm rounded-xl gap-2 ${
+                mode === t.key ? 'btn-neutral' : 'bg-base-200 border border-base-content/15 text-base-content/80'
+              }`}
+            >
+              <Icon className="text-xs" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Auto-Split Panel */}
+      {mode === 'auto' && (
+        <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-5 mb-6 space-y-4">
+          <div>
+            <h3 className="text-[17px] font-[700] text-base-content">Auto-Split Full Month</h3>
+            <p className="text-xs text-base-content/70 mt-0.5">
+              Automatically divide {totalDaysInMonth} days among {activeMembers.length} active members starting from Day 1.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-base-content/80 mb-1.5">
+                Days per Member
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={daysPerMember}
+                onChange={(e) => setDaysPerMember(e.target.value)}
+                className="input input-bordered input-sm bg-base-100 rounded-xl w-36"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleAutoSplit}
+              className="btn btn-primary btn-sm rounded-xl gap-2"
+            >
+              <FaMagic /> Generate Schedule
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Specific Dates Panel */}
+      {mode === 'specific' && (
+        <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-5 mb-6 space-y-4">
+          <div>
+            <h3 className="text-[17px] font-[700] text-base-content">Specific Dates</h3>
+            <p className="text-xs text-base-content/70 mt-0.5">
+              Select a member, then tap any dates on the calendar to assign them.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {activeMembers.map((m) => (
+              <button
+                key={m.userId}
+                type="button"
+                onClick={() => setSelectedMemberId(m.userId)}
+                className={`btn btn-sm rounded-full ${
+                  selectedMemberId === m.userId ? 'btn-primary' : 'bg-base-100 border border-base-content/15'
+                }`}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="text-center text-[11px] font-bold text-base-content/60 py-1">{d}</div>
+            ))}
+            {Array.from({ length: getDay(startOfMonth(new Date(scheduleMonth + '-01'))) }).map((_, idx) => (
+              <div key={`empty-${idx}`} />
+            ))}
+            {Array.from({ length: totalDaysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1;
+              const dateStr = padDay(dayNum);
+              const assignedId = specificDatesMap[dateStr];
+              const assignedMember = activeMembers.find((m) => m.userId === assignedId);
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  onClick={() => toggleSpecificDate(dateStr)}
+                  className={`p-1.5 sm:p-2 rounded-xl border text-center transition-all ${
+                    assignedId
+                      ? 'bg-primary text-primary-content border-primary font-bold'
+                      : 'bg-base-100 border-base-content/10 hover:border-base-content/30'
+                  }`}
+                >
+                  <div className="text-xs sm:text-sm">{dayNum}</div>
+                  {assignedMember && (
+                    <div className="text-[9px] truncate opacity-90">{assignedMember.name.split(' ')[0]}</div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Weekly Rotation Panel */}
+      {mode === 'weekly' && (
+        <div className="bg-base-200 border border-base-content/15 rounded-[18px] p-5 mb-6 space-y-4">
+          <div>
+            <h3 className="text-[17px] font-[700] text-base-content">Weekly Day-Based Rotation</h3>
+            <p className="text-xs text-base-content/70 mt-0.5">
+              Assign a member to each day of the week for the entire month.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((dayName, dow) => (
+              <div key={dayName} className="bg-base-100 border border-base-content/10 rounded-xl p-3">
+                <label className="block text-xs font-bold text-base-content/80 mb-1.5">{dayName}</label>
+                <select
+                  value={weekdayMap[dow] || ''}
+                  onChange={(e) => setWeekdayMap((prev) => ({ ...prev, [dow]: e.target.value }))}
+                  className="select select-bordered select-sm w-full bg-base-200 rounded-lg"
+                >
+                  <option value="">-- Unassigned --</option>
+                  {activeMembers.map((m) => (
+                    <option key={m.userId} value={m.userId}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Member Cards Grid (Date Range Mode) */}
+      {mode === 'range' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-[22px]">
         {[...activeMembers].sort((a, b) => {
           const aDate = ranges[a.userId]?.fromDate || '';
@@ -261,6 +531,7 @@ const AdminBazar = () => {
           );
         })}
       </div>
+      )}
 
       {/* Sticky Save Bar */}
       <StickySaveBar 
