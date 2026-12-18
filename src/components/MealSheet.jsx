@@ -607,14 +607,21 @@ const MealSheet = ({ group, isManager, onUpdate }) => {
                     type="button"
                     data-day={day}
                     onClick={() => setSelectedDay(day)}
-                    className="shrink-0 w-[54px] rounded-xl border-[1.5px] py-2 px-1 text-center transition-all"
+                    className={`shrink-0 w-[54px] rounded-xl border-[1.5px] py-2 px-1 text-center transition-all relative ${
+                      !selected && today ? 'ring-2 ring-primary/60' : ''
+                    }`}
                     style={
                       selected
                         ? { backgroundColor: 'var(--meal-lunch)', color: 'var(--meal-lunch-content)', borderColor: 'var(--meal-lunch)', scrollSnapAlign: 'start' }
+                        : today
+                        ? { backgroundColor: 'var(--meal-today)', borderColor: 'var(--color-primary)', color: 'var(--color-base-content)', scrollSnapAlign: 'start' }
                         : { backgroundColor: 'var(--color-base-200)', borderColor: 'var(--meal-line)', color: 'var(--color-base-content)', scrollSnapAlign: 'start' }
                     }
                   >
-                    <div className={`text-lg font-bold ${selected ? '' : today ? 'text-warning' : ''}`}>{day}</div>
+                    {today && (
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary" />
+                    )}
+                    <div className={`text-lg font-bold ${selected ? '' : today ? 'text-primary' : ''}`}>{day}</div>
                     <div className="text-[11px] opacity-70">{getDayName(day).slice(0, 3)}</div>
                   </button>
                 );

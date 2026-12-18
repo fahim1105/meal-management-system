@@ -11,6 +11,8 @@ import MyHistory from '../pages/MyHistory';
 import Profile from '../pages/Profile';
 import Fine from '../pages/Fine';
 import RequestCost from '../pages/RequestCost';
+import Feedback from '../pages/Feedback';
+import SuperAdmin from '../pages/SuperAdmin';
 import AdminMembers from '../pages/AdminMembers';
 import AdminMeals from '../pages/AdminMeals';
 import AdminCosts from '../pages/AdminCosts';
@@ -48,15 +50,19 @@ export const router = createBrowserRouter([
             },
             {
                 path: "/request-cost",
-                element: <ProtectedRoute requireGroup={true}><RequestCost /></ProtectedRoute>,
+                element: <ProtectedRoute requireGroup={true} featureFlag="costRequestEnabled"><RequestCost /></ProtectedRoute>,
             },
             {
                 path: "/profile",
                 element: <ProtectedRoute><Profile /></ProtectedRoute>,
             },
             {
+                path: "/feedback",
+                element: <ProtectedRoute><Feedback /></ProtectedRoute>,
+            },
+            {
                 path: "/fine",
-                element: <ProtectedRoute requireGroup={true}><Fine /></ProtectedRoute>,
+                element: <ProtectedRoute requireGroup={true} featureFlag="fineEnabled"><Fine /></ProtectedRoute>,
             },
             // Admin routes
             {
@@ -77,12 +83,16 @@ export const router = createBrowserRouter([
             },
             {
                 path: "/admin/fine-requests",
-                element: <ProtectedRoute requireGroup={true}><AdminFineRequests /></ProtectedRoute>,
+                element: <ProtectedRoute requireGroup={true} featureFlag="fineEnabled"><AdminFineRequests /></ProtectedRoute>,
             },
             {
                 path: "/admin/control",
                 element: <ProtectedRoute requireGroup={true}><AdminControl /></ProtectedRoute>,
             },
         ],
+    },
+    {
+        path: "/super-admin",
+        element: <ProtectedRoute><SuperAdmin /></ProtectedRoute>,
     },
 ]);

@@ -18,6 +18,8 @@ const RightDrawer = ({
   pendingMembersCount = 0,
   pendingCostsCount = 0,
   pendingFinesCount = 0,
+  fineEnabled = true,
+  costRequestEnabled = true,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -129,7 +131,19 @@ const RightDrawer = ({
                 <span>Profile</span>
               </button>
 
-              {!limited && group?.fineEnabled !== false && (
+              <button
+                onClick={() => handleNavigation('/feedback')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${
+                  location.pathname === '/feedback'
+                    ? 'bg-primary text-white'
+                    : 'hover:bg-base-200'
+                }`}
+              >
+                <FaComments size={20} />
+                <span>Feedback / Report Bug</span>
+              </button>
+
+              {!limited && fineEnabled && group?.fineEnabled !== false && (
                 <button
                   onClick={() => handleNavigation('/fine')}
                   className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${
@@ -157,7 +171,7 @@ const RightDrawer = ({
               </button>
               )}
 
-              {!limited && !isManager && (
+              {!limited && !isManager && costRequestEnabled && (
               <button
                 onClick={() => handleNavigation('/request-cost')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${
@@ -168,6 +182,20 @@ const RightDrawer = ({
               >
                 <FaDollarSign size={20} />
                 <span>Request Cost</span>
+              </button>
+              )}
+
+              {userData?.role === 'super_admin' && (
+              <button
+                onClick={() => handleNavigation('/super-admin')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${
+                  location.pathname === '/super-admin'
+                    ? 'bg-primary text-white'
+                    : 'hover:bg-base-200'
+                }`}
+              >
+                <FaShieldAlt size={20} />
+                <span>Super Admin</span>
               </button>
               )}
 
@@ -235,7 +263,7 @@ const RightDrawer = ({
                   </button>
 
                   {/* Fine Requests - only show if feature is enabled */}
-                  {group?.fineEnabled !== false && (
+                  {fineEnabled && group?.fineEnabled !== false && (
                     <button
                       onClick={() => handleNavigation('/admin/fine-requests')}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-left ${

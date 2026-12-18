@@ -1,5 +1,5 @@
 import express from 'express';
-import { verifyToken } from '../middleware/auth.js';
+import { verifyToken, requireFeatureFlag } from '../middleware/auth.js';
 import Fine from '../models/Fine.js';
 import Group from '../models/Group.js';
 import User from '../models/User.js';
@@ -7,6 +7,7 @@ import { sendFineApprovedEmail, sendFineRejectedEmail, isEmailConfigured } from 
 import { resolveMemberEmail } from '../utils/memberEmail.js';
 
 const router = express.Router();
+router.use(requireFeatureFlag('fineEnabled'));
 
 // ─────────────────────────────────────────────────────────────
 // POST /api/fine

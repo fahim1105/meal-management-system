@@ -7,7 +7,7 @@ import { FaHome, FaUtensils, FaChartLine, FaShoppingBasket, FaCalendarCheck, FaC
  * Shows different items based on shell state (A, B, or C)
  * Hides on scroll down, shows on scroll up
  */
-const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
+const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages, chatEnabled = true }) => {
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
 
@@ -125,16 +125,18 @@ const MobileDock = ({ state, userData, onChatClick, hasUnreadMessages }) => {
             <span className="text-xs font-medium">Bazar</span>
           </NavLink>
           {/* Chat button */}
-          <button
-            onClick={onChatClick}
-            className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 text-neutral-content/60 hover:text-neutral-content hover:bg-neutral-content/5 active:scale-95"
-          >
-            <FaComments size={20} />
-            <span className="text-xs font-medium">Chat</span>
-            {hasUnreadMessages && (
-              <span className="absolute top-1 right-1 w-2 h-2 bg-error rounded-full"></span>
-            )}
-          </button>
+          {chatEnabled && (
+            <button
+              onClick={onChatClick}
+              className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 text-neutral-content/90 hover:text-neutral-content hover:bg-white/10 active:scale-95"
+            >
+              <FaComments size={20} />
+              <span className="text-xs font-medium">Chat</span>
+              {hasUnreadMessages && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-error rounded-full"></span>
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>

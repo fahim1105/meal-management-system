@@ -4,9 +4,10 @@ import Finance from '../models/Finance.js';
 import Group from '../models/Group.js';
 import User from '../models/User.js';
 import MealConfig from '../models/MealConfig.js';
-import { verifyToken } from '../middleware/auth.js';
+import { verifyToken, requireFeatureFlag } from '../middleware/auth.js';
 
 const router = express.Router();
+router.use(requireFeatureFlag('costRequestEnabled'));
 
 const getCurrentMonth = () => {
   const now = new Date();

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import FloatingChatButton from './FloatingChatButton';
 import ChatModal from './ChatModal';
 import ChatSidebar from './ChatSidebar';
@@ -9,6 +11,18 @@ const ResponsiveChatWrapper = ({ groupId, isManager, groupMembers = [] }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { userData } = useAuth();
+  const API_URL = import.meta.env.VITE_API_URL;
+
+  const { data: systemConfig } = useQuery({
+    queryKey: ['publicSystemConfig'],
+    queryFn: async () => {
+      const res = await axios.get(`${API_URL}/super-admin/public-config`);
+      return res.data.config;
+    },
+    refetchInterval: 1000 * 30,
+  });
+
+  const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
 
   const groupIdString = objectIdToString(groupId);
   const userGroupIdString = objectIdToString(userData?.groupId);
@@ -24,7 +38,7 @@ const ResponsiveChatWrapper = ({ groupId, isManager, groupMembers = [] }) => {
     return () => window.removeEventListener('resize', checkScreenSize);
   }, []);
 
-  if (!canShowChat) return null;
+  if (!canShowChat || !chatEnabled) return null;
 
   return (
     <>

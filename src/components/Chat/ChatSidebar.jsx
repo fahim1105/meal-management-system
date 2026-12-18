@@ -1,9 +1,23 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { FaComments, FaChevronRight, FaChevronLeft } from 'react-icons/fa';
 import ChatContainer from './ChatContainer';
 
 const ChatSidebar = ({ groupId, isManager, groupMembers = [] }) => {
   const [isMinimized, setIsMinimized] = useState(false);
+  const API_URL = import.meta.env.VITE_API_URL;
+
+  const { data: systemConfig } = useQuery({
+    queryKey: ['publicSystemConfig'],
+    queryFn: async () => {
+      const res = await axios.get(`${API_URL}/super-admin/public-config`);
+      return res.data.config;
+    },
+    refetchInterval: 1000 * 30,
+  });
+
+  if (systemConfig?.featureFlags?.chatEnabled === false) return null;
 
   return (
     <>

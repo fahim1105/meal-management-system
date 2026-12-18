@@ -9,6 +9,7 @@ import MobileHeader from './MobileHeader';
 import RightDrawer from './RightDrawer';
 import { useState, useEffect } from 'react';
 import { Outlet } from 'react-router';
+import Swal from 'sweetalert2';
 import LottieLoader from '../LottieLoader';
 import ChatModal from '../Chat/ChatModal';
 
@@ -21,7 +22,11 @@ const AppShell = () => {
   useEffect(() => {
     const handleOpenDrawer = () => setDrawerOpen(true);
     window.addEventListener('openDrawer', handleOpenDrawer);
-    return () => window.removeEventListener('openDrawer', handleOpenDrawer);
+    const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
+  const fineEnabled = systemConfig?.featureFlags?.fineEnabled !== false;
+  const costRequestEnabled = systemConfig?.featureFlags?.costRequestEnabled !== false;
+
+  return () => window.removeEventListener('openDrawer', handleOpenDrawer);
   }, []);
 
   // Fetch group data when user has an active group
@@ -76,9 +81,41 @@ const AppShell = () => {
     refetchInterval: 1000 * 15,
   });
 
+  const { data: systemConfig } = useQuery({
+    queryKey: ['publicSystemConfig'],
+    queryFn: async () => {
+      const res = await axios.get(`${API_URL}/super-admin/public-config`);
+      return res.data.config;
+    },
+    refetchInterval: 1000 * 30,
+  });
+
+  useEffect(() => {
+    if (!systemConfig?.announcementEnabled || !systemConfig?.announcementText) return;
+    const text = systemConfig.announcementText;
+    const seenInSession = sessionStorage.getItem('seenGlobalAnnouncement');
+    if (seenInSession === text) return;
+
+    sessionStorage.setItem('seenGlobalAnnouncement', text);
+    const isDark = document.documentElement.classList.contains('dark');
+    Swal.fire({
+      title: 'Announcement',
+      text,
+      icon: 'info',
+      confirmButtonText: 'Got it',
+      confirmButtonColor: '#3e5039',
+      background: isDark ? '#242e23' : '#ffffff',
+      color: isDark ? '#ede8d5' : '#1f2920',
+    });
+  }, [systemConfig?.announcementEnabled, systemConfig?.announcementText]);
+
   // Show lightweight skeleton while loading to prevent flash
   if (isLoading) {
-    return (
+    const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
+  const fineEnabled = systemConfig?.featureFlags?.fineEnabled !== false;
+  const costRequestEnabled = systemConfig?.featureFlags?.costRequestEnabled !== false;
+
+  return (
       <div className="min-h-screen flex items-center justify-center bg-base-100">
         <LottieLoader size={200} text="Loading..." />
       </div>
@@ -89,6 +126,44 @@ const AppShell = () => {
   const pendingCostsCount = isManager ? (pendingCostData?.length || 0) : 0;
   const pendingFinesCount = isManager && group?.fineEnabled !== false ? (fineData?.pending?.length || 0) : 0;
   const hasPendingNotifications = pendingMembersCount + pendingCostsCount + pendingFinesCount > 0;
+
+  if (userData?.isBanned) {
+    const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
+  const fineEnabled = systemConfig?.featureFlags?.fineEnabled !== false;
+  const costRequestEnabled = systemConfig?.featureFlags?.costRequestEnabled !== false;
+
+  return (
+      <div className="min-h-screen flex items-center justify-center bg-base-100 p-6 text-center">
+        <div className="max-w-md bg-base-200 border border-error/30 rounded-2xl p-6 space-y-2">
+          <h2 className="text-xl font-bold text-error">Account Suspended</h2>
+          <p className="text-sm text-base-content/75">
+            Your account has been suspended by the administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (systemConfig?.maintenanceMode && userData?.role !== 'super_admin') {
+    const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
+  const fineEnabled = systemConfig?.featureFlags?.fineEnabled !== false;
+  const costRequestEnabled = systemConfig?.featureFlags?.costRequestEnabled !== false;
+
+  return (
+      <div className="min-h-screen flex items-center justify-center bg-base-100 p-6 text-center">
+        <div className="max-w-md bg-base-200 border border-warning/30 rounded-2xl p-6 space-y-2">
+          <h2 className="text-xl font-bold text-warning">Under Maintenance</h2>
+          <p className="text-sm text-base-content/75">
+            {systemConfig.maintenanceMessage || 'We are currently performing scheduled maintenance.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const chatEnabled = systemConfig?.featureFlags?.chatEnabled !== false;
+  const fineEnabled = systemConfig?.featureFlags?.fineEnabled !== false;
+  const costRequestEnabled = systemConfig?.featureFlags?.costRequestEnabled !== false;
 
   return (
     <div className="min-h-screen bg-base-100 text-base-content">
@@ -124,10 +199,11 @@ const AppShell = () => {
         userData={userData}
         onChatClick={() => setChatModalOpen(true)}
         hasUnreadMessages={false} // TODO: Implement unread tracking
+        chatEnabled={chatEnabled}
       />
 
       {/* Mobile Chat Modal (state C only) */}
-      {shellState === 'C' && (
+      {shellState === 'C' && chatEnabled && (
         <ChatModal
           isOpen={chatModalOpen}
           onClose={() => setChatModalOpen(false)}
@@ -149,6 +225,8 @@ const AppShell = () => {
           pendingMembersCount={pendingMembersCount}
           pendingCostsCount={pendingCostsCount}
           pendingFinesCount={pendingFinesCount}
+          fineEnabled={fineEnabled}
+          costRequestEnabled={costRequestEnabled}
         />
       )}
     </div>
